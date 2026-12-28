@@ -9,19 +9,21 @@ def load_data(file_path):
 
 
 def serialize_animal(animal):
-    """Returns a single animal as an HTML list item."""
+    """Returns a single animal as an HTML card."""
     characteristics = animal.get("characteristics", {})
     locations = animal.get("locations", [])
 
     output = '<li class="cards__item">\n'
     if "name" in animal:
-        output += f"Name: {animal['name']}<br/>\n"
+        output += f'  <div class="card__title">{animal["name"]}</div>\n'
+    output += '  <p class="card__text">\n'
     if "diet" in characteristics:
-        output += f"Diet: {characteristics['diet']}<br/>\n"
+        output += f"      <strong>Diet:</strong> {characteristics['diet']}<br/>\n"
     if locations:
-        output += f"Location: {locations[0]}<br/>\n"
+        output += f"      <strong>Location:</strong> {locations[0]}<br/>\n"
     if "type" in characteristics:
-        output += f"Type: {characteristics['type']}<br/>\n"
+        output += f"      <strong>Type:</strong> {characteristics['type']}<br/>\n"
+    output += "  </p>\n"
     output += "</li>\n"
     return output
 

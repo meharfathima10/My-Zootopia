@@ -1,5 +1,12 @@
+"""Generates an HTML page of animals, filtered by skin type."""
 import json
 import textwrap
+
+DATA_FILE = "animals_data.json"
+TEMPLATE_FILE = "animals_template.html"
+OUTPUT_FILE = "animals.html"
+PLACEHOLDER = "__REPLACE_ANIMALS_INFO__"
+UNKNOWN_SKIN_TYPE = "Unknown"
 
 
 def load_data(file_path):
@@ -8,45 +15,84 @@ def load_data(file_path):
         return json.load(handle)
 
 
-def serialize_animal(animal):
+def read_file(file_path):
+    """Returns the content of a text file."""
+    with open(file_path, "r", encoding="utf-8") as handle:
+        return handle.read()
+
+
+def write_file(file_path, content):
+    """Writes text to a file."""
+    with open(file_path, "w", encoding="utf-8") as handle:
+        handle.write(content)
+
+
+def get_skin_type(animal_obj):
+    """Returns the animal's skin type, or a fallback if it is missing."""
+    characteristics = animal_obj.get("characteristics", {})
+    return characteristics.get("skin_type", UNKNOWN_SKIN_TYPE)
+
+
+def ask_skin_type(animals):
+    """Lists the available skin types and returns the user's choice."""
+    skin_types = sorted({get_skin_type(animal) for animal in animals})
+    choices = {skin_type.lower(): skin_type for skin_type in skin_types}
+    print("Available skin types: " + ", ".join(skin_types))
+
+    while True:
+        answer = input("Enter a skin type: ").strip().lower()
+        if answer in choices:
+            return choices[answer]
+        print("That skin type is not in the list, please try again.")
+
+
+def serialize_field(label, value):
+    """Returns a single field as an HTML list item."""
+    return (f'      <li class="card__fact">'
+            f"<strong>{label}:</strong> {value}</li>\n")
+
+
+def serialize_animal(animal_obj):
     """Returns a single animal as an HTML card."""
-    characteristics = animal.get("characteristics", {})
-    locations = animal.get("locations", [])
+    characteristics = animal_obj.get("characteristics", {})
+    locations = animal_obj.get("locations", [])
 
     output = '<li class="cards__item">\n'
-    if "name" in animal:
-        output += f'  <div class="card__title">{animal["name"]}</div>\n'
-    output += '  <p class="card__text">\n'
+    if "name" in animal_obj:
+        output += f'  <div class="card__title">{animal_obj["name"]}</div>\n'
+    output += '  <div class="card__text">\n'
+    output += '    <ul class="card__facts">\n'
     if "diet" in characteristics:
-        output += f"      <strong>Diet:</strong> {characteristics['diet']}<br/>\n"
+        output += serialize_field("Diet", characteristics["diet"])
     if locations:
-        output += f"      <strong>Location:</strong> {locations[0]}<br/>\n"
+        output += serialize_field("Location", locations[0])
     if "type" in characteristics:
-        output += f"      <strong>Type:</strong> {characteristics['type']}<br/>\n"
-    output += "  </p>\n"
+        output += serialize_field("Type", characteristics["type"])
+    output += "    </ul>\n"
+    output += "  </div>\n"
     output += "</li>\n"
     return output
 
 
-def main():
-    animals_data = load_data("animals_data.json")
-
-    with open("animals_template.html", "r", encoding="utf-8") as handle:
-        template = handle.read()
-
-    animals_info = ""
-    for animal in animals_data:
-        animals_info += serialize_animal(animal)
-
-    placeholder = "__REPLACE_ANIMALS_INFO__"
-    before = template.split(placeholder)[0]
+def generate_html(template, animals):
+    """Fills the template with cards, matching the placeholder's indent."""
+    cards = "".join(serialize_animal(animal) for animal in animals)
+    before = template.split(PLACEHOLDER)[0]
     indent = before[len(before.rstrip(" \t")):]
-    animals_info = textwrap.indent(animals_info.rstrip(), indent).lstrip()
+    cards = textwrap.indent(cards.rstrip(), indent).lstrip()
+    return template.replace(PLACEHOLDER, cards)
 
-    html = template.replace(placeholder, animals_info)
 
-    with open("animals.html", "w", encoding="utf-8") as handle:
-        handle.write(html)
+def main():
+    """Asks for a skin type and writes the matching animals to HTML."""
+    animals = load_data(DATA_FILE)
+    skin_type = ask_skin_type(animals)
+    selected = [animal for animal in animals
+                if get_skin_type(animal) == skin_type]
+
+    html = generate_html(read_file(TEMPLATE_FILE), selected)
+    write_file(OUTPUT_FILE, html)
+    print(f"Wrote {len(selected)} animals to {OUTPUT_FILE}.")
 
 
 if __name__ == "__main__":
